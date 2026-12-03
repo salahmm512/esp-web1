@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ESP32 ALU Studio</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="6" y="6" width="12" height="12" rx="3" />
+            <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
+          </svg>
+        </div>
+        <span class="brand-title">ALU Studio</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="القائمة الرئيسية">
+        <div class="nav-group">
+          <span class="nav-label">القائمة الرئيسية</span>
+          <button type="button" class="nav-item active" data-view="dashboard">
+            <span class="nav-icon">⌂</span>
+            <span>لوحة التحكم</span>
+          </button>
+          <button type="button" class="nav-item" data-view="pinout">
+            <span class="nav-icon">⊞</span>
+            <span>خريطة البنات (GPIO)</span>
+          </button>
+          <button type="button" class="nav-item" data-view="history">
+            <span class="nav-icon">☰</span>
+            <span>سجل القياسات</span>
+          </button>
+        </div>
+
+        <div class="nav-group">
+          <span class="nav-label">الاتصال والتجربة</span>
+          <div class="sidebar-card">
+            <div class="status-row" id="connectionBadge" data-state="disconnected">
+              <span class="status-dot"></span>
+              <span id="connectionText">غير متصل</span>
+            </div>
+            <label class="switch-row">
+              <input type="checkbox" id="demoModeToggle" />
+              <span>تشغيل وضع التجربة (Demo)</span>
+            </label>
+          </div>
+        </div>
+      </nav>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-area">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="ip-search">
+          <span class="ip-icon" aria-hidden="true">Wi-Fi</span>
+          <input
+            type="text"
+            id="espIpInput"
+            dir="ltr"
+            value="192.168.4.1"
+            placeholder="192.168.4.1"
+            aria-label="عنوان IP للـ ESP32"
+          />
+          <button type="button" id="connectBtn" class="btn-connect">Connect</button>
+        </div>
+
+        <div class="topbar-meta">
+          <span class="mode-pill" id="modePill">Wi-Fi · ESP32</span>
+          <div class="profile-chip">
+            <div class="avatar" aria-hidden="true">S</div>
+            <div class="profile-text">
+              <strong>معمل الدوائر المنطقية</strong>
+              <span id="connectionHint">اضغط Connect للاتصال بالبوردة</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Welcome Header -->
+      <section class="welcome-bar">
+        <div>
+          <h1>أهلاً بك في متحكم الـ 4-Bit ALU</h1>
+          <p class="welcome-sub">أدخل القيم واضغط إرسال لقراءة الخرج الفعلي من أرجل الـ ESP32 بسهولة.</p>
+        </div>
+        <button type="button" id="resetBtn" class="btn-outline">تصفير المدخلات</button>
+      </section>
+
+      <!-- View: Dashboard -->
+      <div id="view-dashboard" class="view-section active">
+        <!-- 4 Pastel Summary Cards -->
+        <section class="panel-shell">
+          <div class="panel-head">
+            <h2>ملخص الحالة الحالية</h2>
+            <span class="timestamp-pill" id="lastReadTime">في انتظار أول إرسال</span>
+          </div>
+
+          <div class="kpi-grid">
+            <article class="kpi-card kpi-lime">
+              <div class="kpi-top">
+                <span class="kpi-badge">A</span>
+                <span class="kpi-title">المدخل A (0–15)</span>
+              </div>
+              <div class="kpi-main">
+                <strong class="kpi-value" id="kpiAVal" dir="ltr">0</strong>
+                <span class="kpi-sub" id="kpiABin" dir="ltr">0000₂</span>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-mint">
+              <div class="kpi-top">
+                <span class="kpi-badge">B</span>
+                <span class="kpi-title">المدخل B (0–15)</span>
+              </div>
+              <div class="kpi-main">
+                <strong class="kpi-value" id="kpiBVal" dir="ltr">0</strong>
+                <span class="kpi-sub" id="kpiBBin" dir="ltr">0000₂</span>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-coral">
+              <div class="kpi-top">
+                <span class="kpi-badge">S</span>
+                <span class="kpi-title">الاختيار S0–S3 و Cin</span>
+              </div>
+              <div class="kpi-main">
+                <strong class="kpi-value" id="kpiSVal" dir="ltr">0000</strong>
+                <span class="kpi-sub" id="kpiCinVal" dir="ltr">Cin = 0</span>
+              </div>
+            </article>
+
+            <article class="kpi-card kpi-lavender">
+              <div class="kpi-top">
+                <span class="kpi-badge">F</span>
+                <span class="kpi-title">النتيجة الفعلية F و Cout</span>
+              </div>
+              <div class="kpi-main">
+                <strong class="kpi-value" id="kpiFVal" dir="ltr">—</strong>
+                <span class="kpi-sub" id="kpiCoutVal" dir="ltr">Cout = —</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Bento Row: Controls + Visual Output -->
+        <section class="bento-grid">
+          <!-- Left/Right Card: Inputs & Send -->
+          <div class="panel-shell">
+            <div class="panel-head">
+              <h2>إعداد المدخلات وإرسالها</h2>
+              <select id="opPreset" class="soft-select" dir="ltr" aria-label="اختيار سريع لقيمة S">
+                <option value="">S Preset: Custom</option>
+                <option value="0000">S = 0000 (0)</option>
+                <option value="0001">S = 0001 (1)</option>
+                <option value="0010">S = 0010 (2)</option>
+                <option value="0011">S = 0011 (3)</option>
+                <option value="0100">S = 0100 (4)</option>
+                <option value="0101">S = 0101 (5)</option>
+                <option value="0110">S = 0110 (6)</option>
+                <option value="0111">S = 0111 (7)</option>
+                <option value="1000">S = 1000 (8)</option>
+                <option value="1001">S = 1001 (9 · Add)</option>
+                <option value="1010">S = 1010 (10)</option>
+                <option value="1011">S = 1011 (11)</option>
+                <option value="1100">S = 1100 (12)</option>
+                <option value="1101">S = 1101 (13)</option>
+                <option value="1110">S = 1110 (14)</option>
+                <option value="1111">S = 1111 (15)</option>
+              </select>
+            </div>
+
+            <!-- A & B Controls -->
+            <div class="operands-stack">
+              <div class="operand-card">
+                <div class="operand-row">
+                  <label for="inputA">قيمة <strong>A</strong></label>
+                  <div class="stepper">
+                    <button type="button" class="step-btn" data-operand="a" data-delta="-1" aria-label="إنقاص A">−</button>
+                    <input type="number" id="inputA" min="0" max="15" value="0" dir="ltr" />
+                    <button type="button" class="step-btn" data-operand="a" data-delta="1" aria-label="زيادة A">+</button>
+                  </div>
+                </div>
+                <input type="range" id="rangeA" min="0" max="15" value="0" aria-label="شريط A" />
+                <div class="bit-pills" id="bitsA" dir="ltr">
+                  <button type="button" class="bit-pill" data-operand="a" data-bit="3">A3: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="a" data-bit="2">A2: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="a" data-bit="1">A1: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="a" data-bit="0">A0: <b>0</b></button>
+                </div>
+              </div>
+
+              <div class="operand-card">
+                <div class="operand-row">
+                  <label for="inputB">قيمة <strong>B</strong></label>
+                  <div class="stepper">
+                    <button type="button" class="step-btn" data-operand="b" data-delta="-1" aria-label="إنقاص B">−</button>
+                    <input type="number" id="inputB" min="0" max="15" value="0" dir="ltr" />
+                    <button type="button" class="step-btn" data-operand="b" data-delta="1" aria-label="زيادة B">+</button>
+                  </div>
+                </div>
+                <input type="range" id="rangeB" min="0" max="15" value="0" aria-label="شريط B" />
+                <div class="bit-pills" id="bitsB" dir="ltr">
+                  <button type="button" class="bit-pill" data-operand="b" data-bit="3">B3: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="b" data-bit="2">B2: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="b" data-bit="1">B1: <b>0</b></button>
+                  <button type="button" class="bit-pill" data-operand="b" data-bit="0">B0: <b>0</b></button>
+                </div>
+              </div>
+            </div>
+
+            <!-- S0-S3 & Cin -->
+            <div class="control-block">
+              <div class="control-label">خطوط الاختيار S0–S3 وإشارة Cin</div>
+              <div class="toggle-grid" dir="ltr">
+                <button type="button" class="line-toggle" data-line="s3" aria-pressed="false">
+                  <span>S3</span><strong>0</strong>
+                </button>
+                <button type="button" class="line-toggle" data-line="s2" aria-pressed="false">
+                  <span>S2</span><strong>0</strong>
+                </button>
+                <button type="button" class="line-toggle" data-line="s1" aria-pressed="false">
+                  <span>S1</span><strong>0</strong>
+                </button>
+                <button type="button" class="line-toggle" data-line="s0" aria-pressed="false">
+                  <span>S0</span><strong>0</strong>
+                </button>
+                <button type="button" class="line-toggle is-carry" data-line="cin" aria-pressed="false">
+                  <span>Cin</span><strong>0</strong>
+                </button>
+              </div>
+            </div>
+
+            <button type="button" id="sendBtn" class="btn-send">
+              Send — إرسال القيم وقراءة النتيجة
+            </button>
+          </div>
+
+          <!-- Output Visualization Card (Inspired by Chart/Report in Reference UI) -->
+          <div class="panel-shell output-panel">
+            <div class="panel-head">
+              <h2>النتيجة الفعلية (F0–F3 و Cout)</h2>
+              <span class="callout-badge" id="outputCallout" dir="ltr">F = — · Hex —</span>
+            </div>
+
+            <div class="signal-bars" dir="ltr">
+              <div class="signal-col" id="barF3" data-on="false">
+                <div class="bar-track">
+                  <div class="bar-fill bar-lime"></div>
+                </div>
+                <span class="bar-val">0</span>
+                <span class="bar-name">F3</span>
+              </div>
+
+              <div class="signal-col" id="barF2" data-on="false">
+                <div class="bar-track">
+                  <div class="bar-fill bar-mint"></div>
+                </div>
+                <span class="bar-val">0</span>
+                <span class="bar-name">F2</span>
+              </div>
+
+              <div class="signal-col" id="barF1" data-on="false">
+                <div class="bar-track">
+                  <div class="bar-fill bar-lavender"></div>
+                </div>
+                <span class="bar-val">0</span>
+                <span class="bar-name">F1</span>
+              </div>
+
+              <div class="signal-col" id="barF0" data-on="false">
+                <div class="bar-track">
+                  <div class="bar-fill bar-mint"></div>
+                </div>
+                <span class="bar-val">0</span>
+                <span class="bar-name">F0</span>
+              </div>
+
+              <div class="signal-col" id="barCout" data-on="false">
+                <div class="bar-track">
+                  <div class="bar-fill bar-coral"></div>
+                </div>
+                <span class="bar-val">0</span>
+                <span class="bar-name">Cout</span>
+              </div>
+            </div>
+
+            <div class="output-summary-strip" dir="ltr">
+              <div class="summary-chip">
+                <span>Decimal</span>
+                <strong id="outputDecimal">—</strong>
+              </div>
+              <div class="summary-chip">
+                <span>Binary</span>
+                <strong id="outputBinary">----</strong>
+              </div>
+              <div class="summary-chip">
+                <span>Carry Out</span>
+                <strong id="outputCoutText">—</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Readings Table (Like Recent Sales List) -->
+        <section class="panel-shell">
+          <div class="panel-head">
+            <h2>أحدث القراءات الفعلية</h2>
+            <button type="button" id="clearLogBtn" class="btn-outline btn-sm">مسح السجل</button>
+          </div>
+          <div class="table-wrap">
+            <table class="readings-table">
+              <thead>
+                <tr>
+                  <th>الوقت</th>
+                  <th>A</th>
+                  <th>B</th>
+                  <th>S3..S0</th>
+                  <th>Cin</th>
+                  <th>F3..F0</th>
+                  <th>النتيجة (F)</th>
+                  <th>Cout</th>
+                  <th>الحالة</th>
+                </tr>
+              </thead>
+              <tbody id="readingsBody">
+                <tr class="empty-row">
+                  <td colspan="9">لم يتم إرسال أي عملية بعد — جرّب اختيار القيم واضغط Send.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- View: Pinout -->
+      <div id="view-pinout" class="view-section">
+        <section class="panel-shell">
+          <div class="panel-head">
+            <h2>خريطة توصيل البنات بالـ ESP32 (GPIO Pinout)</h2>
+            <span class="timestamp-pill">ESP32 DevKit</span>
+          </div>
+          <div class="pinout-grid">
+            <div class="pinout-box">
+              <h3>مخارج الـ ESP32 → مداخل الدائرة</h3>
+              <ul>
+                <li><span>A0 – A3</span><code dir="ltr">GPIO 13, 14, 27, 26</code></li>
+                <li><span>B0 – B3</span><code dir="ltr">GPIO 25, 33, 32, 23</code></li>
+                <li><span>S0 – S3</span><code dir="ltr">GPIO 22, 21, 19, 18</code></li>
+                <li><span>Cin</span><code dir="ltr">GPIO 5</code></li>
+              </ul>
+            </div>
+            <div class="pinout-box">
+              <h3>مخارج الدائرة → مداخل الـ ESP32</h3>
+              <ul>
+                <li><span>F0 – F3</span><code dir="ltr">GPIO 34, 35, 36, 39</code></li>
+                <li><span>Cout</span><code dir="ltr">GPIO 4</code></li>
+              </ul>
+              <p class="pinout-note">
+                تنبيه: أرجل الـ ESP32 تعمل بجهد <strong>3.3V</strong>. لو الدائرة عندك 5V (مثل 74LS181) استخدم مقسم جهد (Voltage Divider) على خطوط F0–F3 وCout، ووصل الـ GND المشترك.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- View: History -->
+      <div id="view-history" class="view-section">
+        <section class="panel-shell">
+          <div class="panel-head">
+            <h2>سجل الاتصال والأحداث</h2>
+          </div>
+          <ul id="eventLogList" class="event-log-list" dir="ltr"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
